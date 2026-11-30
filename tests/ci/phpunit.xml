@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runs the plugin's unit tests without Matomo (CI). Inside Matomo use: ./console tests:run IPGeolocation -->
+<phpunit bootstrap="bootstrap.php" colors="true" beStrictAboutOutputDuringTests="true" failOnWarning="true" failOnRisky="true">
+    <testsuites>
+        <testsuite name="IPGeolocation unit tests">
+            <directory>../Unit</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

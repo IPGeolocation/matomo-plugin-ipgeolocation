@@ -1,0 +1,59 @@
+# Runs the plugin's checks without a Matomo installation, on Windows and Linux.
+# PHP 7.2 is the oldest PHP Matomo 5 supports; Matomo 6 runs on PHP 8.1 and newer (8.4 here).
+# The MaxMind reader versions are the ones Matomo 5.0.0 and Matomo 6.0.0 ship.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: ${{ matrix.os }}, PHP ${{ matrix.php }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        php: ['7.2', '8.4']
+        include:
+          - php: '7.2'
+            phpunit: '^8.5'
+            reader: '1.11.0'
+          - php: '8.4'
+            phpunit: '^9.6'
+            reader: '1.14.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: zip
+          tools: composer
+          coverage: none
+
+      - name: Install PHPUnit and the MaxMind reader
+        working-directory: tests/ci
+        run: composer require --no-interaction --no-progress "phpunit/phpunit:${{ matrix.phpunit }}" "maxmind-db/reader:${{ matrix.reader }}"
+
+      - name: Syntax check of every PHP file
+        run: git ls-files '*.php' | while read -r file; do php -l "$file" > /dev/null || exit 1; done
+
+      - name: Unit tests
+        run: php tests/ci/vendor/phpunit/phpunit/phpunit -c tests/ci/phpunit.xml
+
+      - name: File handling checks
+        run: php tests/ci/file-checks.php
