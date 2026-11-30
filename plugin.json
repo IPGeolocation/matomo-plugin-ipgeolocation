@@ -1,0 +1,34 @@
+{
+  "name": "IPGeolocation",
+  "description": "Flag bot, proxy, VPN, Tor and data center visits, exclude them if you want, and locate visitors with IPGeolocation.io databases on your server.",
+  "version": "0.1.0",
+  "theme": false,
+  "require": {
+    "matomo": ">=5.0.0-b1,<7.0.0-b1"
+  },
+  "authors": [
+    {
+      "name": "IPGeolocation.io",
+      "email": "support@ipgeolocation.io",
+      "homepage": "https://ipgeolocation.io"
+    }
+  ],
+  "support": {
+    "email": "support@ipgeolocation.io",
+    "issues": "https://github.com/IPGeolocation/matomo-plugin-ipgeolocation/issues",
+    "source": "https://github.com/IPGeolocation/matomo-plugin-ipgeolocation",
+    "docs": "https://ipgeolocation.io/documentation/databases.html"
+  },
+  "homepage": "https://ipgeolocation.io",
+  "license": "GPL-3.0+",
+  "keywords": [
+    "bot-detection",
+    "vpn",
+    "proxy",
+    "tor",
+    "traffic-quality",
+    "geolocation",
+    "ipgeolocation",
+    "mmdb"
+  ]
+}

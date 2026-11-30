@@ -1,0 +1,9 @@
+<div class="visitorIPGeolocationTrafficType">
+    <br />
+    {{ 'IPGeolocation_TrafficType'|translate }}: {{ visitInfo.getColumn('ipgeolocationTrafficTypeName') }}
+    {#- getColumn() returns false for a missing value; a score of 0 is a real score and is shown #}
+    {%- set threatScore = visitInfo.getColumn('ipgeolocationThreatScore') %}
+    {%- if threatScore is not same as(false) and threatScore is not null %}
+        <br />{{ 'IPGeolocation_ThreatScore'|translate }}: {{ threatScore }}
+    {%- endif %}
+</div>
