@@ -1,0 +1,4 @@
+# created by Composer when the CI checks are run (see .github/workflows/tests.yml)
+/tests/ci/vendor/
+/tests/ci/composer.json
+/tests/ci/composer.lock

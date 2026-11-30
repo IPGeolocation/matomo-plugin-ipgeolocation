@@ -41,7 +41,7 @@
         "UpdateError_ChecksumMismatch": "%s does not match its checksum. The download is damaged; it will be downloaded again.",
         "UpdateError_NotEnoughSpace": "Not enough disk space: %1$s needed, %2$s free in %3$s.",
         "UpdateError_NotAnIPGeolocationDatabase": "%s is not an IPGeolocation.io database.",
-        "UpdateError_CannotInstall": "Cannot write %s. Check the folder permissions.",
+        "UpdateError_CannotInstall": "Cannot move the new database into place at %s: the file is in use or the folder permissions do not allow it. The installed file stays in use and the next run tries again.",
         "SettingsDatabasesIntroduction": "Databases",
         "SettingDatabaseKeyTitle": "Database key",
         "SettingDatabaseKeyDescription": "The key that downloads your IPGeolocation.io databases. Matomo masks it on its own pages, and the plugin never writes it to logs or messages. If you paste download links that contain the key, it is moved here automatically.",
