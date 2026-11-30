@@ -16,7 +16,7 @@
  *   C. the update lock between two processes
  *   D. a folder the plugin cannot write to (chmod on Linux, a deny rule on Windows)
  *   E. uninstall cleanup while a tracking request has a downloaded file open
- *   F. links (symlinks, Windows junctions) in the folder: removed, never followed
+ *   F. links (symlinks, Windows junctions) in the folder: never followed
  *
  * Uses the invented test databases in tests/ci/fixtures and a stand-in for the download server.
  */
@@ -41,6 +41,8 @@ const PRODUCT = 'security-pro/ip-security-v4';
 const TOR_IP = '198.51.100.7';
 
 $windows = DIRECTORY_SEPARATOR === '\\';
+// PHP 7.3 and newer open files with delete sharing on Windows, so an open file can be renamed or removed
+$deleteSharing = !$windows || PHP_VERSION_ID >= 70300;
 $fixtures = __DIR__ . DIRECTORY_SEPARATOR . 'fixtures';
 $passed = 0;
 $failed = 0;
@@ -242,7 +244,16 @@ $now += 7 * 86400;
 $result = updateResult($updater);
 $score = lookupScore($db);
 $stopped = stopHolder($holder);
-check('B2 install while another process has the file open', $result === 'updated' && $score === 60, $result . ', new score ' . json_encode($score));
+if ($deleteSharing) {
+    check('B2 install while another process has the file open', $result === 'updated' && $score === 60, $result . ', new score ' . json_encode($score));
+} else {
+    // PHP 7.2 on Windows: an open file can be neither replaced nor renamed
+    check(
+        'B2 (PHP 7.2 on Windows) install while another process has the file open: clear error, old file kept',
+        strpos($result, 'failed {"reason":"' . UpdateException::CANNOT_INSTALL . '"') === 0 && $score === 45,
+        $result . ', score ' . json_encode($score)
+    );
+}
 check(
     'B2 the other process keeps reading without errors',
     $holder['ready'] === 'ready 45' && strpos($stopped['done'], 'done ') === 0 && $stopped['code'] === 0,
@@ -330,14 +341,16 @@ $stillThere = is_file($installed);
 stopHolder($holder);
 check('E1 uninstall cleanup runs without errors', $cleanupError === '', $cleanupError);
 check('E1 records removed, file copied in by hand kept', Option::getLike('IPGeolocation\_download\_%') === [] && is_file(path($db, 'my-own-copy.mmdb')));
-check('E1 downloaded file removed although it was open', !$stillThere, $stillThere ? 'still there' : 'removed');
+if ($deleteSharing) {
+    check('E1 downloaded file removed although it was open', !$stillThere, $stillThere ? 'still there' : 'removed');
+} else {
+    echo 'note E1 (PHP 7.2 on Windows): a file that is open cannot be removed, ' . ($stillThere ? 'still there as expected' : 'removed') . "\n";
+}
 
-// ---------- F. links are removed, never followed ----------
+// ---------- F. links in the database folder are never followed ----------
 $outside = path($base, 'outside');
 mkdir($outside);
 file_put_contents(path($outside, 'precious.txt'), 'keep me');
-$linkFolder = path($base, 'link checks');
-mkdir($linkFolder);
 
 $linkKinds = ['symlink' => function ($target, $name) {
     return @symlink($target, $name);
@@ -351,20 +364,29 @@ if ($windows) {
 }
 
 foreach ($linkKinds as $kind => $makeLink) {
-    // the staging folder of earlier development versions, as a link to a folder outside
-    $staging = path($linkFolder, DatabaseUpdater::STAGING_FOLDER);
+    // folder links with the names the plugin removes: the staging folder of development versions,
+    // an unfinished download, and an installed database
+    $linkFolder = path($base, "link checks $kind");
+    mkdir($linkFolder);
+    $names = ['.downloads', DatabaseUpdater::STAGING_PREFIX . 'security-pro-ip-security-v4.zip', 'security-pro-ip-security-v4--db-ip-security.mmdb'];
+    $made = 0;
 
-    if (!$makeLink($outside, $staging)) {
+    foreach ($names as $name) {
+        $made += $makeLink($outside, path($linkFolder, $name)) ? 1 : 0;
+    }
+
+    if ($made !== count($names)) {
         echo "skip F1 $kind (cannot create one here)\n";
         continue;
     }
 
-    (new StateStore())->set(PRODUCT, ['product' => PRODUCT, 'folder' => $linkFolder, 'result' => 'updated', 'files' => []]);
+    (new StateStore())->set(PRODUCT, ['product' => PRODUCT, 'folder' => $linkFolder, 'result' => 'updated', 'files' => ['db-ip-security.mmdb' => '']]);
     (new Cleanup())->run();
-    check("F1 uninstall with a $kind as staging folder: target untouched", is_file(path($outside, 'precious.txt')), 'precious.txt ' . (is_file(path($outside, 'precious.txt')) ? 'kept' : 'DELETED'));
-    $gone = !is_link($staging) && !isJunction($staging) && !file_exists($staging);
-    check("F1 uninstall with a $kind as staging folder: link removed", $gone, $gone ? 'removed' : 'still there');
-    removeAll($staging);
+    $updaterInLinks = new DatabaseUpdater($linkFolder, [$link], 'weekly', $transport, null, $clock);
+    $now += 86400;
+    $linkResult = updateResult($updaterInLinks);
+    $kept = is_file(path($outside, 'precious.txt')) && scandir($outside) === ['.', '..', 'precious.txt'];
+    check("F1 uninstall and update with {$kind}s named like plugin files: target folder untouched", $kept, ($kept ? 'kept' : 'CHANGED: ' . json_encode(scandir($outside))) . ', update ' . $linkResult);
 }
 
 // an unfinished download name that is a link to a file outside

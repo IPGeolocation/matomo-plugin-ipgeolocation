@@ -14,6 +14,10 @@ namespace Piwik\Plugins\IPGeolocation\Updater;
  * downloaded, unfinished downloads, its lock file and its records in the
  * option table. Files a person copied into the database folder are left alone.
  *
+ * Only single files are removed, never a folder's contents: on Windows,
+ * is_link() does not recognise junctions, so walking into a folder could
+ * reach files outside the database folder.
+ *
  * Matomo removes the plugin's settings before the plugin's uninstall step
  * runs, so the folders come from the download records, which store the folder
  * each product was installed in.
@@ -80,14 +84,6 @@ class Cleanup
         }
 
         foreach (array_keys($folders) as $folder) {
-            // folder used for downloads in progress by earlier development versions
-            $staging = $folder . DIRECTORY_SEPARATOR . DatabaseUpdater::STAGING_FOLDER;
-
-            if (is_dir($staging) || is_link($staging)) {
-                self::removeTree($staging);
-                $removed[] = $staging;
-            }
-
             $lock = $folder . DIRECTORY_SEPARATOR . DatabaseUpdater::LOCK_FILE;
 
             if (is_file($lock) && @unlink($lock)) {
@@ -103,33 +99,5 @@ class Cleanup
         $this->store->deleteAll();
 
         return $removed;
-    }
-
-    /**
-     * @param string $folder
-     */
-    private static function removeTree($folder)
-    {
-        // remove a link itself, never what it points to
-        if (is_link($folder)) {
-            @unlink($folder);
-            return;
-        }
-
-        foreach (scandir($folder) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $path = $folder . DIRECTORY_SEPARATOR . $entry;
-
-            if (is_dir($path) && !is_link($path)) {
-                self::removeTree($path);
-            } else {
-                @unlink($path);
-            }
-        }
-
-        @rmdir($folder);
     }
 }

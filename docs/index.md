@@ -70,6 +70,8 @@ Excluded visits are not stored, so they never appear in any report. Before you s
 
 The default database folder, `misc/ipgeolocation`, is inside the Matomo folder, like Matomo's own geolocation databases. On Apache, Matomo's `.htaccess` stops the web server from serving these files. On IIS, Matomo's `web.config` for `misc` only blocks `.php` files, so choose a database folder outside the web root.
 
+On Windows, a database that a tracking request has open cannot be replaced in one step, so the update moves the old file aside under a hidden name and removes it once it is closed. This needs PHP 7.3 or newer. With PHP 7.2 on Windows, an update that runs while the file is open fails with "Cannot move the new database into place"; the old file stays in use and the next daily run installs the new one. For the same reason, uninstalling on PHP 7.2 under Windows can leave a downloaded file that was open behind; delete it by hand.
+
 ## Several Matomo servers
 
 Each server that receives tracking requests needs the files. Either put the database folder on shared storage and run the update on one server, or run `./console ipgeolocation:update-databases` on every server.

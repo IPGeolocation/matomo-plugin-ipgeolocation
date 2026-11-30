@@ -31,16 +31,20 @@ use Piwik\Plugins\IPGeolocation\TrafficQuality;
 class DatabaseUpdater
 {
     public const STATUS_URL = 'https://database.ipgeolocation.io/v2/status';
-    /** Downloads in progress: hidden files named .download-<link name>... in the database folder. */
+    /**
+     * Downloads in progress, and replaced files that were still open, are hidden files named
+     * .download-<link name>... in the database folder.
+     */
     public const STAGING_PREFIX = '.download-';
-    /** Folder used for downloads in progress by earlier development versions; removed on uninstall. */
-    public const STAGING_FOLDER = '.downloads';
     /** Installed files are named <link name>--<file name>, for example security-pro-ip-security-v4--db-ip-security.mmdb. */
     public const NAME_SEPARATOR = '--';
     public const LOCK_FILE = '.update.lock';
     public const DOWNLOAD_TIMEOUT = 21600;
     public const STATUS_TIMEOUT = 30;
     public const SPACE_MARGIN = 104857600;
+    /** Moving a file into place is tried this often, this many microseconds apart, while the old file is in use. */
+    public const INSTALL_ATTEMPTS = 5;
+    public const INSTALL_RETRY_DELAY = 200000;
 
     public const CYCLE_DAILY = 'daily';
     public const CYCLE_WEEKLY = 'weekly';
@@ -390,12 +394,15 @@ class DatabaseUpdater
                 return ['changed' => false, 'files' => $extracted['files'], 'build_epoch' => $extracted['build_epoch']];
             }
 
-            // a rename replaces the old file (or a link with that name) without following it, and
-            // readers that have the old file open keep reading it
+            // this process may have the old files open (for example a scheduled task run that
+            // tracked or archived before); close them so they can be replaced
+            DatabaseSet::resetShared();
+            TrafficQuality::reset();
+
             foreach ($extracted['paths'] as $name => $path) {
                 $installed = $this->installedPath($link, $name);
 
-                if (!@rename($path, $installed)) {
+                if (!self::installFile($path, $installed, $staging . self::NAME_SEPARATOR . $name . '.old')) {
                     throw new UpdateException(UpdateException::CANNOT_INSTALL, [$installed]);
                 }
             }
@@ -418,6 +425,46 @@ class DatabaseUpdater
         } finally {
             self::removeStagingFiles($this->folder, $link->getFolderName());
         }
+    }
+
+    /**
+     * Moves a checked file into place. A rename replaces the old file (or a link with that name)
+     * without following it, and readers that have the old file open keep reading it.
+     *
+     * Windows does not replace a file that another process has open. There the old file is first
+     * renamed to a hidden name, which works while it is open because PHP 7.3 and newer open files
+     * with delete sharing, and the new file takes its place. The hidden old file goes away when the
+     * last reader closes it, or is removed by a later run. On PHP 7.2 under Windows neither rename
+     * works while the file is open; the old file stays in use and a later run installs the new one.
+     *
+     * @param string $from Checked file next to the download.
+     * @param string $to Installed path.
+     * @param string $hiddenOld Hidden name for the old file while it is still open.
+     * @return bool
+     */
+    private static function installFile($from, $to, $hiddenOld)
+    {
+        for ($attempt = 1; $attempt <= self::INSTALL_ATTEMPTS; $attempt++) {
+            if (@rename($from, $to)) {
+                return true;
+            }
+
+            if ((is_file($to) || is_link($to)) && @rename($to, $hiddenOld)) {
+                if (@rename($from, $to)) {
+                    @unlink($hiddenOld);
+                    return true;
+                }
+
+                // put the old file back
+                @rename($hiddenOld, $to);
+            }
+
+            if ($attempt < self::INSTALL_ATTEMPTS) {
+                usleep(self::INSTALL_RETRY_DELAY);
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -548,7 +595,7 @@ class DatabaseUpdater
             if (is_resource($out)) {
                 fclose($out);
             }
-            throw new UpdateException(UpdateException::CANNOT_INSTALL, [$path]);
+            throw new UpdateException(UpdateException::FOLDER_NOT_WRITABLE, [$path]);
         }
 
         $copied = stream_copy_to_stream($in, $out, $size + 1);
@@ -556,7 +603,7 @@ class DatabaseUpdater
         fclose($out);
 
         if ($copied === false) {
-            throw new UpdateException(UpdateException::CANNOT_INSTALL, [$path]);
+            throw new UpdateException(UpdateException::FOLDER_NOT_WRITABLE, [$path]);
         }
 
         if ($copied !== $size) {
