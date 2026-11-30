@@ -6,6 +6,10 @@ __Does it work on Matomo Cloud?__
 
 No. Matomo Cloud uses a fixed geolocation database, and this plugin needs database files on your own server. It is for self-hosted Matomo 5 and 6.
 
+__Does it work with Matomo for WordPress?__
+
+Not yet. Matomo for WordPress manages geolocation itself, so the IPGeolocation.io location provider cannot be selected there, and the plugin's database folder and update status need changes for WordPress. Support is planned for a later version.
+
 __Which databases do I need?__
 
 For traffic quality: IP Security (all flags and the threat score), Residential Proxy, or IP Hosting. IP Hosting is a small file of a few MB and covers the hosting type only. IP Security and Residential Proxy are about 10 to 13 GB each. For location: any IPGeolocation.io location, ISP, ASN or company database, or a bundle that combines them. You can use any combination.

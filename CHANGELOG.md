@@ -7,4 +7,4 @@
 * IPGeolocation.io (MMDB) location provider: country, region, city, postal code, coordinates, ISP and organization.
 * Automatic database updates from the customer's download links, with checksum checks and safe file replacement. The database key is kept in a masked password field.
 * Deactivating switches Matomo to its own DB-IP / MaxMind provider when its database is installed and works, otherwise to its default location provider; uninstalling removes downloaded databases and the plugin's records, and keeps files copied in by hand.
-* Matomo 5 and 6. On Windows, updates while visits are being tracked need PHP 7.3 or newer.
+* Self-hosted Matomo 5 and 6 (not Matomo for WordPress yet). On Windows, updates while visits are being tracked need PHP 7.3 or newer.

@@ -9,8 +9,6 @@
 
 namespace Piwik\Plugins\IPGeolocation\Database;
 
-use MaxMind\Db\Reader;
-
 /**
  * The IPGeolocation.io database files (MMDB) in the database folder.
  *
@@ -40,6 +38,18 @@ class DatabaseSet
     public const PROBLEM_CANNOT_OPEN = 'cannot_open';
 
     /**
+     * The MaxMind DB reader that Matomo includes. Matomo for WordPress ships the same library
+     * under its own namespace so it does not clash with other WordPress plugins; Matomo
+     * On-Premise ships it under the library's own name.
+     */
+    public const READER_CLASSES = ['Matomo\\Dependencies\\MaxMind\\Db\\Reader', 'MaxMind\\Db\\Reader'];
+
+    /**
+     * @var string|null Reader class found in this process.
+     */
+    private static $readerClass = null;
+
+    /**
      * Shared sets are opened again after this many seconds, so long running
      * processes pick up updated files.
      */
@@ -56,7 +66,7 @@ class DatabaseSet
     private $folder;
 
     /**
-     * @var Reader[]|null Keyed by file path, in path order.
+     * @var object[]|null MaxMind DB readers keyed by file path, in path order.
      */
     private $readers = null;
 
@@ -153,7 +163,7 @@ class DatabaseSet
         foreach ($this->getReaders($kind) as $reader) {
             try {
                 $record = $reader->get($ip);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 // invalid address, or an IPv6 address in an IPv4-only file
                 continue;
             }
@@ -170,7 +180,7 @@ class DatabaseSet
 
     /**
      * @param string|null $kind Only files of this kind; null for all files.
-     * @return Reader[] Keyed by file path.
+     * @return object[] MaxMind DB readers keyed by file path.
      */
     public function getReaders($kind = null)
     {
@@ -259,7 +269,7 @@ class DatabaseSet
             foreach ($this->readers as $reader) {
                 try {
                     $reader->close();
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     // already closed
                 }
             }
@@ -302,6 +312,46 @@ class DatabaseSet
     }
 
     /**
+     * Opens a database file with the MaxMind DB reader that Matomo includes.
+     *
+     * @param string $file
+     * @param string[] $classes Reader classes to try, in order.
+     * @return object
+     * @throws \RuntimeException When Matomo includes none of them.
+     */
+    public static function openReader($file, array $classes = self::READER_CLASSES)
+    {
+        $class = self::readerClass($classes);
+
+        return new $class($file);
+    }
+
+    /**
+     * @param string[] $classes
+     * @return string
+     */
+    private static function readerClass(array $classes)
+    {
+        $isDefault = $classes === self::READER_CLASSES;
+
+        if ($isDefault && self::$readerClass !== null) {
+            return self::$readerClass;
+        }
+
+        foreach ($classes as $class) {
+            if (class_exists($class)) {
+                if ($isDefault) {
+                    self::$readerClass = $class;
+                }
+
+                return $class;
+            }
+        }
+
+        throw new \RuntimeException('The MaxMind DB reader that Matomo includes was not found.');
+    }
+
+    /**
      * The .mmdb files in a folder (not in subfolders), sorted by name.
      *
      * @param string $folder
@@ -339,8 +389,8 @@ class DatabaseSet
     private function openFile($file)
     {
         try {
-            $reader = new Reader($file);
-        } catch (\Exception $e) {
+            $reader = self::openReader($file);
+        } catch (\Throwable $e) {
             $this->problems[] = ['path' => $file, 'problem' => self::PROBLEM_CANNOT_OPEN, 'message' => $e->getMessage()];
             return;
         }

@@ -18,12 +18,12 @@
 
 require __DIR__ . '/bootstrap.php';
 
-use MaxMind\Db\Reader;
+use Piwik\Plugins\IPGeolocation\Database\DatabaseSet;
 
 $mode = isset($argv[1]) ? $argv[1] : '';
 
 if ($mode === 'reader') {
-    $reader = new Reader($argv[2]);
+    $reader = DatabaseSet::openReader($argv[2]);
     $before = $reader->get($argv[3]);
     echo 'ready ' . json_encode($before['threat_score'] ?? null) . "\n";
     fgets(STDIN);

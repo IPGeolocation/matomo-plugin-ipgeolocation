@@ -9,7 +9,6 @@
 
 namespace Piwik\Plugins\IPGeolocation\Updater;
 
-use MaxMind\Db\Reader;
 use Piwik\Plugins\IPGeolocation\Database\DatabaseSet;
 use Piwik\Plugins\IPGeolocation\TrafficQuality;
 
@@ -550,10 +549,10 @@ class DatabaseUpdater
                 }
 
                 try {
-                    $reader = new Reader($path);
+                    $reader = DatabaseSet::openReader($path);
                     $metadata = $reader->metadata();
                     $reader->close();
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     throw new UpdateException(UpdateException::NOT_AN_IPGEOLOCATION_DATABASE, [$name]);
                 }
 
