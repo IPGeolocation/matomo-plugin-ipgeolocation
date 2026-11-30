@@ -30,7 +30,7 @@ All lookups run on your Matomo server. Visitor IP addresses are not sent to IPGe
 
 **Requirements**
 
-* Self-hosted Matomo 5 or 6. Matomo Cloud always uses its own geolocation database.
+* Self-hosted Matomo 5 or 6. Matomo Cloud always uses its own geolocation database, and Matomo for WordPress is not supported yet.
 * An IPGeolocation.io database subscription. See the [database documentation](https://ipgeolocation.io/documentation/databases.html).
 * For automatic updates: PHP's zip extension, and Matomo's cron job (`core:archive`) or your own cron job running `./console ipgeolocation:update-databases`.
 
