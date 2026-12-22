@@ -32,7 +32,7 @@ They were recorded before an IP Security, Residential Proxy or IP Hosting databa
 
 __Why can't I exclude VPN users?__
 
-Most VPN, relay and corporate gateway users are real people. They are labelled, so you can segment them, but they cannot be excluded by type. If you need to, use the threat score.
+Most VPN, relay and corporate gateway users are real people. They are labeled, so you can segment them, but they cannot be excluded by type. If you need to, use the threat score.
 
 __Why do I see few Hosting visits on Matomo 6?__
 
